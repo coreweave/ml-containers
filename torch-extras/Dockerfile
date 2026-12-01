@@ -190,10 +190,13 @@ ENV PYTORCH_NVCC='/build/nvcc-wrapper.py' \
 
 ARG BUILD_NVCC_APPEND_FLAGS="-gencode=arch=compute_90a,code=sm_90a"
 RUN FLAGS="$BUILD_NVCC_APPEND_FLAGS" && \
-    case "${NV_CUDA_LIB_VERSION}" in 12.[0-7].*) ;; *) \
+    case "${CUDA_VERSION}" in 12.[0-7].*) ;; *) \
       FLAGS="${FLAGS}$( \
         printf -- ' -gencode=arch=compute_%s,code=sm_%s' 120 120 100 100 100a 100a 103a 103a \
       )" ;; \
+    esac && \
+    case "${CUDA_VERSION}" in 1[0-2].*|13.[0-3].*) ;; *) \
+      FLAGS="${FLAGS} -gencode=arch=compute_107a,code=sm_107a" ;; \
     esac && \
     { printf '%s' \
       "-Wno-deprecated-gpu-targets" \

@@ -11,7 +11,7 @@ ARG BUILD_FLASH_ATTN_3_VERSION="15270e66dc88d70d08f6ba6003eb17e7307149b0"
 ARG BUILD_FLASH_ATTN_4_VERSION="e7a6402a9ff099de5eb628ce207a88a3f0aa5378"
 ARG BUILD_TRITON_VERSION=""
 ARG BUILD_TRITON="1"
-ARG BUILD_TORCH_CUDA_ARCH_LIST="8.0 8.9 9.0 10.0 12.0+PTX"
+ARG BUILD_TORCH_CUDA_ARCH_LIST="8.0 8.9 9.0 10.0 10.7 12.0+PTX"
 ARG BUILD_TRANSFORMERENGINE_CUDA_ARCH_LIST="80;89;90;100;120"
 
 ARG AOCL_BASE="/opt/aocl"
@@ -476,6 +476,18 @@ RUN --mount=type=bind,from=triton-downloader,source=/git/triton,target=triton/,r
 
 ARG BUILD_TORCH_VERSION
 ENV TORCH_VERSION=$BUILD_TORCH_VERSION
+# Filter out the 10.7 arch on CUDA versions < 13.4
+ENV TORCH_CUDA_ARCH_LIST="${CUDA_VERSION}||${TORCH_CUDA_ARCH_LIST}||${TORCH_CUDA_ARCH_LIST/ 10.7/}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#10.?.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#11.?.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#12.?.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.0.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.1.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.2.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.3.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#||*||}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST%||*}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#*||}"
 # Filter out the 10.0 & 12.0 arches on CUDA versions < 12.8
 ENV TORCH_CUDA_ARCH_LIST="${CUDA_VERSION##12.8.*}||${TORCH_CUDA_ARCH_LIST/ 10.0 12.0/}||${TORCH_CUDA_ARCH_LIST}"
 ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#12.9.?}"
@@ -487,12 +499,16 @@ ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#*||}"
 RUN printf 'Arch: %s\nTORCH_CUDA_ARCH_LIST=%s\n' "$(uname -m)" "${TORCH_CUDA_ARCH_LIST}"
 
 ARG BUILD_NVCC_APPEND_FLAGS="-gencode=arch=compute_90a,code=sm_90a"
-# Add sm_100a & sm_120a builds unless NV_CUDA_LIB_VERSION matches 12.[0-7].*
+# Add sm_100a, sm_103a & sm_120a builds unless CUDA_VERSION matches 12.[0-7].*
+# Add sm_107a builds on CUDA versions >= 13.4
 RUN FLAGS="$BUILD_NVCC_APPEND_FLAGS" && \
-    case "${NV_CUDA_LIB_VERSION}" in 12.[0-7].*) ;; *) \
+    case "${CUDA_VERSION}" in 12.[0-7].*) ;; *) \
       FLAGS="${FLAGS}$( \
         printf -- ' -gencode=arch=compute_%s,code=sm_%s' 120a 120a 100a 100a 103a 103a \
       )" ;; \
+    esac && \
+    case "${CUDA_VERSION}" in 1[0-2].*|13.[0-3].*) ;; *) \
+      FLAGS="${FLAGS} -gencode=arch=compute_107a,code=sm_107a" ;; \
     esac && \
     { printf '%s' \
       "-Wno-deprecated-gpu-targets" \
@@ -511,7 +527,7 @@ ENV PYTORCH_NVCC='/build/nvcc-wrapper.py' \
     CUDACXX='/build/nvcc-wrapper.py'
 # Filter these codes because we already build for the architecture-specific
 # versions of them instead.
-ENV NVCC_WRAPPER_FILTER_CODES='sm_70;sm_75;sm_90;sm_100;sm_120;compute_70;compute_75;compute_90;compute_100'
+ENV NVCC_WRAPPER_FILTER_CODES='sm_70;sm_75;sm_90;sm_100;sm_107;sm_120;compute_70;compute_75;compute_90;compute_100;compute_107'
 
 # Manually replicate the sccache-friendly settings that PyTorch applies when it
 # auto-detects sccache at configure time. Without sccache on the PATH during the
@@ -559,6 +575,11 @@ RUN --mount=type=bind,from=pytorch-downloader,source=/git/pytorch,target=pytorch
     --mount=type=tmpfs,target=/sccache \
     --mount=type=tmpfs,target=/tmp \
     . /opt/sccache-start.sh && \
+    { \
+      sed -i -E "/supported_arches *= *\[/,/] *\$/ { /] *\$/ s@]@, '10.0f', '10.3f', '10.7f', '11.0f', '12.0f', '12.1f']@ }" pytorch/torch/utils/cpp_extension.py && \
+      grep -qF "'10.7f'" pytorch/torch/utils/cpp_extension.py \
+      || { echo 'Failed to apply sed patch' >&2; exit 1; }; \
+    } && \
     export USE_CCACHE=OFF && \
     export CMAKE_ARGS='-DCMAKE_C_COMPILER_LAUNCHER= -DCMAKE_CXX_COMPILER_LAUNCHER=' && \
     export MAX_JOBS="${BUILD_MAX_JOBS:-$(./scale.sh "$(./effective_cpu_count.sh)" 3 32)}" && \
@@ -754,6 +775,9 @@ RUN --mount=type=bind,from=flash-attn-3-downloader,source=/git/flash-attention,t
       export NVCC_WRAPPER_ATTEMPTS=2; \
     fi && \
     NVCC_APPEND_FLAGS="-gencode=arch=compute_103a,code=sm_103a -gencode=arch=compute_100a,code=sm_100a $(echo ${NVCC_APPEND_FLAGS} | sed -E 's@[[:space:]]?-gencode=[^[:space:]]+@@g')" && \
+    case "${CUDA_VERSION}" in 1[0-2].*|13.[0-3].*) ;; *) \
+      NVCC_APPEND_FLAGS="-gencode=arch=compute_107a,code=sm_107a ${NVCC_APPEND_FLAGS}" ;; \
+    esac && \
     echo "NVCC_APPEND_FLAGS: ${NVCC_APPEND_FLAGS}" && \
     sed -i \
       -e 's@bare_metal_version < Version("13.0") and bare_metal_version != Version("12.8")@bare_metal_version < Version("12.8")@' \
@@ -848,6 +872,18 @@ ARG BUILD_TORCH_AUDIO_VERSION
 ENV TORCH_VERSION=$BUILD_TORCH_VERSION
 ENV TORCH_VISION_VERSION=$BUILD_TORCH_VISION_VERSION
 ENV TORCH_AUDIO_VERSION=$BUILD_TORCH_AUDIO_VERSION
+# Filter out the 10.7 arch on CUDA versions < 13.4
+ENV TORCH_CUDA_ARCH_LIST="${CUDA_VERSION}||${TORCH_CUDA_ARCH_LIST}||${TORCH_CUDA_ARCH_LIST/ 10.7/}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#10.?.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#11.?.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#12.?.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.0.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.1.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.2.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#13.3.?}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#||*||}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST%||*}"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#*||}"
 # Filter out the 10.0 & 12.0 arches on CUDA versions < 12.8
 ENV TORCH_CUDA_ARCH_LIST="${CUDA_VERSION##12.8.*}||${TORCH_CUDA_ARCH_LIST/ 10.0 12.0/}||${TORCH_CUDA_ARCH_LIST}"
 ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST#12.9.?}"
@@ -893,14 +929,63 @@ WORKDIR /usr/src/app
 
 COPY --link --chmod=555 distro-pkg-divert.py /opt/coreweave/bin/distro-pkg-divert
 
-# Install custom PyTorch wheels.
-RUN --mount=type=bind,from=builder,source=/build/dist,target=. \
-    if dpkg -s python3-typing-extensions >/dev/null 2>&1; then \
-      /opt/coreweave/bin/distro-pkg-divert --list-removed python3-typing-extensions \
-      | python3 -m pip install -r /dev/stdin; \
-    fi && \
-    python3 -m pip install -U numpy packaging && \
-    python3 -m pip install -U ./*.whl
+# Install custom PyTorch wheels, then replace each CUDA tool bundled with
+# Triton by a symlink to the image's copy in /usr/local/cuda/bin wherever the
+# image's copy is newer.
+RUN --mount=type=bind,from=builder,source=/build/dist,target=. <<-"EOT" bash
+	set -euo pipefail
+
+	if dpkg -s python3-typing-extensions >/dev/null 2>&1; then
+	  /opt/coreweave/bin/distro-pkg-divert --list-removed python3-typing-extensions \
+	    | python3 -m pip install -r /dev/stdin
+	fi
+	python3 -m pip install -U numpy packaging
+	python3 -m pip install -U ./*.whl
+
+	TRITON_DIR="$(python3 -c 'import importlib.util, os; s = importlib.util.find_spec("triton"); print(os.path.dirname(s.origin) if s else "")')"
+	if [ -z "${TRITON_DIR}" ]; then
+	  echo "Triton is not installed"
+	  exit 0
+	fi
+
+	tool_version() {
+	  local output version
+	  output="$("$1" --version)" || return 1
+	  version="$(printf '%s\n' "${output}" | sed -n -E 's@.*V([0-9]+\.[0-9]+\.[0-9]+).*@\1@p' | tail -n 1)"
+	  if [ -z "${version}" ]; then
+	    echo "Failed to parse the version of $1" >&2
+	    return 1
+	  fi
+	  printf '%s\n' "${version}"
+	}
+
+	for name in ptxas ptxas-blackwell nvdisasm cuobjdump; do
+	  bundled="${TRITON_DIR}/backends/nvidia/bin/${name}"
+	  system="/usr/local/cuda/bin/${name%-blackwell}"
+	  if [ ! -x "${bundled}" ]; then
+	    echo "Triton ${name}: ${bundled} does not exist" >&2
+	    exit 1
+	  fi
+	  if [ ! -x "${system}" ]; then
+	    echo "Triton ${name}: keeping the bundled copy because ${system} does not exist"
+	    continue
+	  fi
+	  bundled_version="$(tool_version "${bundled}")"
+	  system_version="$(tool_version "${system}")"
+	  newest="$(printf '%s\n' "${bundled_version}" "${system_version}" | sort -V | tail -n 1)"
+	  if [ "${system_version}" = "${bundled_version}" ] || [ "${newest}" != "${system_version}" ]; then
+	    echo "Triton ${name}: keeping bundled V${bundled_version} over the image's V${system_version}"
+	    continue
+	  fi
+	  echo "Triton ${name}: replacing bundled V${bundled_version} with a symlink to ${system} V${system_version}"
+	  ln -sf "${system}" "${bundled}"
+	  linked_version="$(tool_version "${bundled}")"
+	  if [ "${linked_version}" != "${system_version}" ]; then
+	    echo "Triton ${name}: ${bundled} reports V${linked_version} after linking, not V${system_version}" >&2
+	    exit 1
+	  fi
+	done
+EOT
 
 # Install FA4.
 # FA4 is installed as a pure Python wheel that JIT-compiles device code
