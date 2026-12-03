@@ -23,7 +23,7 @@ CoreWeave provides custom builds of
 and [`torchaudio`](https://github.com/pytorch/audio)
 tuned for our platform in a single container image, [`ml-containers/torch`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Ftorch).
 
-Versions compiled against CUDA 12.9, 13.2, and 13.3 are available in this repository, with two variants:
+Versions compiled against CUDA 12.9, 13.2, 13.3, and 13.5 are available in this repository, with two variants:
 
 1. `base`: Tagged as `ml-containers/torch:a1b2c3d-base-...`.
    1. Built from [`nvidia/cuda:...-base-ubuntu24.04`](https://hub.docker.com/r/nvidia/cuda/tags?name=base-ubuntu24.04) as a base.
@@ -37,11 +37,9 @@ Versions compiled against CUDA 12.9, 13.2, and 13.3 are available in this reposi
       [`coreweave/nccl-tests`](https://github.com/coreweave/nccl-tests/blob/master/README.md).
 
 > [!NOTE]
-> Most `torch` images have both a variant built on Ubuntu 22.04 and a variant built on Ubuntu 24.04.
-> - Ubuntu 26.04 is special
->  - Ubuntu 26.04 is only built with CUDA 13.3
->  - CUDA 13.3 is only built with Ubuntu 26.04
-> - Ubuntu 22.04 images use Python 3.10.
+> Many `torch` images have both a variant built on Ubuntu 24.04 and a variant built on Ubuntu 26.04.
+> - Ubuntu 26.04 is only built with CUDA versons ≥13.3.
+> - CUDA 13.3 is only built with Ubuntu 26.04.
 > - Ubuntu 24.04 images use Python 3.12.
 > - Ubuntu 26.04 images use Python 3.14.
 > - The base distribution is indicated in the container image tag.
@@ -74,10 +72,10 @@ the extensions themselves.
 - [`ghcr.io/coreweave/ml-containers/nightly-torch-extras`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Fnightly-torch-extras)
 
 [`ml-containers/nightly-torch`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Fnightly-torch)
-is an experimental, nightly release channel of the
+is an experimental release channel of the
 [PyTorch Base Images](#pytorch-base-images) in the style of PyTorch's
-own nightly preview builds, featuring the latest development versions of
-`torch`, `torchvision`, and `torchaudio` pulled daily from GitHub
+own nightly preview builds, featuring development versions of
+`torch`, `torchvision`, and `torchaudio` pulled from GitHub
 and compiled from source.
 
 [`ml-containers/nightly-torch-extras`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Fnightly-torch-extras)
