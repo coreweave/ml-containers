@@ -74,10 +74,10 @@ the extensions themselves.
 - [`ghcr.io/coreweave/ml-containers/nightly-torch-extras`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Fnightly-torch-extras)
 
 [`ml-containers/nightly-torch`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Fnightly-torch)
-is an experimental, nightly release channel of the
+is an experimental release channel of the
 [PyTorch Base Images](#pytorch-base-images) in the style of PyTorch's
-own nightly preview builds, featuring the latest development versions of
-`torch`, `torchvision`, and `torchaudio` pulled daily from GitHub
+own nightly preview builds, featuring development versions of
+`torch`, `torchvision`, and `torchaudio` pulled from GitHub
 and compiled from source.
 
 [`ml-containers/nightly-torch-extras`](https://github.com/coreweave/ml-containers/pkgs/container/ml-containers%2Fnightly-torch-extras)
