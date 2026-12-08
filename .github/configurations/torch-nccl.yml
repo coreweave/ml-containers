@@ -26,5 +26,5 @@ include:
     torch: 2.14.0
     vision: 0.29.0
     audio: 2.11.0
-    nccl: 2.30.7-1
-    nccl-tests-hash: '5df7d3a'
+    nccl: 2.31.2-1
+    nccl-tests-hash: '8ef4f05'
