@@ -20,7 +20,7 @@ include:
     audio: 2.11.1
     nccl: 2.32.7-1
     nccl-tests-hash: 'c143411'
-  - cuda: 13.0.3
+  - cuda: 13.2.1
     os: ubuntu24.04
     abi: 1
     torch: 2.14.0
