@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.10
-ARG BUILDER_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:8a0478d-nccl-cuda13.0.3-ubuntu24.04-nccl2.30.7-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
-ARG FINAL_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:8a0478d-nccl-cuda13.0.3-ubuntu24.04-nccl2.30.7-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
+ARG BUILDER_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:greg-vllm-0.35-torch-43a6dcb-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
+ARG FINAL_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:greg-vllm-0.35-torch-43a6dcb-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
 ARG SCCACHE_VERSION="0.14.0"
 
 FROM alpine/curl:8.17.0 AS sccache-downloader
@@ -32,7 +32,7 @@ WORKDIR /wheels
 WORKDIR /workspace
 
 RUN --mount=type=bind,from=freezer,target=/tmp/frozen \
-    /tmp/frozen/freeze.sh torch torchaudio xformers > /opt/constraints.txt
+    /tmp/frozen/freeze.sh torch torchvision torchaudio xformers > /opt/constraints.txt
 
 COPY --link --from=common --chmod=755 nvcc-wrapper.py /opt/nvcc-wrapper.py
 ENV PYTORCH_NVCC='/opt/nvcc-wrapper.py' \
@@ -110,7 +110,7 @@ WORKDIR /git
 # Match _DEEPGEMM_UPSTREAM_TAG in vLLM's cmake/external_projects/deepgemm.cmake
 # at VLLM_COMMIT (vllm-project/DeepGEMM); a stale wheel drifts from the JIT
 # interface vLLM was built against and breaks FP8 MoE GEMMs at serve time.
-ARG DEEPGEMM_COMMIT='82ca617e5879d0efb0aba5b91b1c81852588af6f'
+ARG DEEPGEMM_COMMIT='44cba7d28066182852005c59052f035ebc18e211'
 RUN git clone --filter=tree:0 --no-single-branch --no-checkout \
       https://github.com/vllm-project/DeepGEMM && \
     cd DeepGEMM && \
@@ -182,7 +182,7 @@ RUN --mount=type=bind,from=lmcache-downloader,source=/git/LMCache,target=/worksp
     sed -Ei \
       '/[ "]*(torch(vision|audio)?|xformers) *[<>=~]+/d' \
     pyproject.toml requirements/*.txt && \
-    # LMCache's telemetry caps conflict with vLLM 0.34's >=1.45.1 floor.
+    # LMCache's telemetry caps conflict with vLLM 0.35's >=1.45.1 floor.
     sed -Ei '/^opentelemetry-(api|exporter-prometheus) /s/, *<= *[0-9.b]+//' \
       requirements/common.txt && \
     python3 -m pip install --no-cache-dir -r requirements/build.txt && \
@@ -301,9 +301,9 @@ RUN apt-get -qq update && \
 # Remove inherited FA4, whose CUTLASS DSL/TVM FFI pins conflict with vLLM's.
 RUN python3 -m pip uninstall -y flash-attn-4
 
-# Match vLLM 0.34's CUTLASS DSL, TVM FFI, and QuACK requirements.
+# Match vLLM 0.35's CUTLASS DSL, TVM FFI, and QuACK requirements.
 RUN --mount=type=bind,from=freezer,target=/tmp/frozen \
-    /tmp/frozen/freeze.sh torch torchaudio xformers > /tmp/constraints.txt && \
+    /tmp/frozen/freeze.sh torch torchvision torchaudio xformers > /tmp/constraints.txt && \
     echo 'click != 8.3.0' >> /tmp/constraints.txt && \
     echo 'nvidia-cutlass-dsl==4.8.0' >> /tmp/constraints.txt && \
     echo 'apache-tvm-ffi==0.1.11' >> /tmp/constraints.txt && \
@@ -312,7 +312,7 @@ RUN --mount=type=bind,from=freezer,target=/tmp/frozen \
 # Install upstream runtime requirements before the vLLM wheel to cache this layer.
 RUN --mount=type=bind,from=vllm-downloader,source=/git/vllm/requirements,target=/tmp/vllm-requirements \
     cp -r /tmp/vllm-requirements /tmp/requirements && \
-    sed -Ei '/^[[:space:]]*(torch|torchaudio)[[:space:]]*==/d' /tmp/requirements/cuda.txt && \
+    sed -Ei '/^[[:space:]]*(torch|torchvision|torchaudio)[[:space:]]*==/d' /tmp/requirements/cuda.txt && \
     if [ "${CUDA_VERSION%%.*}" = "12" ]; then \
       sed -i 's/^nvidia-cutlass-dsl\[cu13\]/nvidia-cutlass-dsl/' /tmp/requirements/cuda.txt; \
       sed -i 's/^humming-kernels\[cu13\]/humming-kernels[cu12]/' /tmp/requirements/cuda.txt; \
@@ -396,7 +396,7 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
     python3 -m pip install --no-cache-dir \
       accelerate hf_transfer 'modelscope!=1.15.0' "bitsandbytes>=${BITSANDBYTES_VER:?}" 'timm>=1.0.17' \
       'runai-model-streamer[s3,gcs,azure]>=0.17.1' "ray[cgraph]>=2.48.0" \
-      'transformers>=5.16.1,<5.23.0' \
+      'transformers>=5.16.1,<5.26.0' \
       'llguidance>=1.7.0,<1.8.0' \
       -c /tmp/constraints.txt && \
     rm /tmp/constraints.txt && \
