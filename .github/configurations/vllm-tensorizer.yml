@@ -5,5 +5,5 @@ include:
     deepgemm-commit: '44cba7d28066182852005c59052f035ebc18e211'
     deepep-commit: 'a56d6156febcd9976e55adc85b5155bfac9f28f8'
     lmcache-commit: 'v0.5.6'
-    builder-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:greg-vllm-0.35-torch-43a6dcb-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'
-    final-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:greg-vllm-0.35-torch-43a6dcb-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'
+    builder-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'
+    final-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'

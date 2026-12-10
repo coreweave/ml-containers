@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.10
-ARG BUILDER_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:greg-vllm-0.35-torch-43a6dcb-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
-ARG FINAL_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:greg-vllm-0.35-torch-43a6dcb-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
+ARG BUILDER_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
+ARG FINAL_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
 ARG SCCACHE_VERSION="0.14.0"
 
 FROM alpine/curl:8.17.0 AS sccache-downloader
