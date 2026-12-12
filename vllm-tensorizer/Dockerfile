@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.10
-ARG BUILDER_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
-ARG FINAL_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1"
+ARG BUILDER_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.5.0-ubuntu24.04-nccl2.32.7-1-torch2.15.0-vision0.29.2-audio2.11.1-abi1"
+ARG FINAL_BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.5.0-ubuntu24.04-nccl2.32.7-1-torch2.15.0-vision0.29.2-audio2.11.1-abi1"
 ARG SCCACHE_VERSION="0.14.0"
 
 FROM alpine/curl:8.17.0 AS sccache-downloader
@@ -492,5 +492,13 @@ print(
 )
 PY
 RUN python3 -m pip check
+
+# CUDA 13.5.37 ptxas can silently miscompile SM107a. The Torch base may
+# symlink Triton's bundled assembler to the system copy.
+ENV TRITON_PTXAS_BLACKWELL_PATH=/opt/ptxas-blackwell
+RUN --mount=type=tmpfs,target=/tmp/nvcc \
+    python3 -m pip install --no-cache-dir --no-deps --target /tmp/nvcc nvidia-cuda-nvcc==13.4.92 && \
+    install -m 755 /tmp/nvcc/nvidia/cu13/bin/ptxas "$TRITON_PTXAS_BLACKWELL_PATH" && \
+    "$TRITON_PTXAS_BLACKWELL_PATH" --version | grep -F 'release 13.4,'
 
 EXPOSE 8080
