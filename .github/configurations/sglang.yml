@@ -1,9 +1,9 @@
 include:
-  # renovate-release: datasource=github-releases depName=sgl-project/sglang currentValue=v0.5.23 versioning=pep440
-  - sglang-commit: '297e54fd105e974cdf401e5b4d20253a22c16f90'
-    flashinfer-version: '0.7.2'
-    flashinfer-cuda-label: 'cu130'
+  # renovate-release: datasource=github-releases depName=sgl-project/sglang currentValue=v1.0.1 versioning=pep440
+  - sglang-commit: '48602b700b00aab999a28a1925c8012bec4c604a'
+    flashinfer-version: '0.7.7'
+    flashinfer-cuda-label: 'cu134'
     package-profile: baseline
-    base-image: 'ghcr.io/coreweave/ml-containers/torch:14744fc-nccl-cuda13.2.2-ubuntu24.04-nccl2.32.3-1-torch2.14.1-vision0.29.1-audio2.11.0-abi1'
+    base-image: 'ghcr.io/coreweave/ml-containers/torch:825eb57-nccl-cuda13.5.0-ubuntu24.04-nccl2.32.7-1-torch2.15.0-vision0.29.2-audio2.11.1-abi1'
     # renovate-release-tag: datasource=github-releases depName=sgl-project/sglang versioning=pep440
-    tag: 'v0.5.23-cuda13.2.2-torch2.14.1'
+    tag: 'v1.0.1-cuda13.5.0-torch2.15.0'

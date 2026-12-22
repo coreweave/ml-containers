@@ -193,6 +193,20 @@ class ConstraintTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Wrong FlashInfer source"):
                 p.source_contract("baseline", Path("sg"), Path("fi"))
 
+    def test_vendored_fa4_does_not_require_standalone_distribution(self):
+        reqs = requirements()
+        reqs.pop("flash-attn-4")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / "version.txt").write_text(p.PROFILES["baseline"]["flashinfer-python"])
+            with patch.object(p, "revision", side_effect=[p.SGLANG_SOURCE, FLASHINFER_SOURCE,
+                                                          FLASHINFER_SOURCE]), \
+                 patch.object(p, "source_requirements", return_value=reqs):
+                p.source_contract("baseline", Path("sg"), source)
+        selected, _, pins = p.make_constraints(reqs, base())
+        self.assertEqual(selected["flash-attn-4"], p.FIXED["flash-attn-4"])
+        self.assertEqual(pins["flash-attn-4"], p.FIXED["flash-attn-4"])
+
     def test_exact_version_rejects_range_and_wildcard(self):
         self.assertIsNone(p.exact_version(Requirement("x>=1")))
         self.assertIsNone(p.exact_version(Requirement("x==1.*")))

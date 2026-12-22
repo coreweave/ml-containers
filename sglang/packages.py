@@ -26,7 +26,7 @@ from packaging.utils import canonicalize_name
 from packaging.version import Version
 
 
-SGLANG_SOURCE = "297e54fd105e974cdf401e5b4d20253a22c16f90"
+SGLANG_SOURCE = "48602b700b00aab999a28a1925c8012bec4c604a"
 PROFILES = {
     "baseline": {
         "flashinfer-python": os.environ.get("FLASHINFER_VERSION"),
@@ -171,6 +171,10 @@ def source_contract(profile, sg_source, fi_source):
             "FlashInfer source version does not match profile")
     requirements = source_requirements(sg_source)
     for name, version in {**policy, **FIXED}.items():
+        # SGLang 1.0.1 uses its vendored FA4 instead of requiring flash-attn-4.
+        # Keep our standalone FA4 pin for the existing runtime import check.
+        if name == "flash-attn-4" and name not in requirements:
+            continue
         require(name in requirements, f"Missing SGLang requirement: {name}")
         if name in policy or name == "apache-tvm-ffi":
             require(exact_version(requirements[name]) == version,
