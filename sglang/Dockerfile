@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.10
-ARG BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch:14744fc-nccl-cuda13.2.2-ubuntu24.04-nccl2.32.3-1-torch2.14.1-vision0.29.1-audio2.11.0-abi1"
+ARG BASE_IMAGE="ghcr.io/coreweave/ml-containers/torch:825eb57-nccl-cuda13.5.0-ubuntu24.04-nccl2.32.7-1-torch2.15.0-vision0.29.2-audio2.11.1-abi1"
 ARG BUILDER_IMAGE="${BASE_IMAGE}"
 ARG SCCACHE_VERSION="0.14.0"
 
@@ -65,7 +65,7 @@ if [ "${SGLANG_PACKAGE_PROFILE}" != legacy ]; then
   test "$(git rev-parse HEAD)" = "${SGLANG_COMMIT}"
   git submodule update --init --recursive --jobs 8
 fi
-# Preserve upstream Torch pins: the base now supplies the required 2.14.1.
+# Preserve upstream Torch pins: the base now supplies the required 2.15.0.
 
 SOURCE
 
