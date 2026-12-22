@@ -183,6 +183,10 @@ jobs:
 
   merge:
     name: Merge Manifests
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: write
     needs: [prepare, build]
     runs-on: cw-static-pub-x64-4c
     defaults:
