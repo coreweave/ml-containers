@@ -81,6 +81,8 @@ RUN printf '%s\n' \
 FROM alpine/git:2.36.3 AS vllm-downloader
 WORKDIR /git
 ARG VLLM_COMMIT
+ARG VLLM_PATCHSET=none
+COPY patches/ /patches/
 # Pinned PR commits may not be reachable through the cloned branches.
 RUN git clone --filter=tree:0 --no-single-branch --no-checkout \
       https://github.com/vllm-project/vllm && \
@@ -89,6 +91,18 @@ RUN git clone --filter=tree:0 --no-single-branch --no-checkout \
     git checkout --detach FETCH_HEAD && \
     git submodule update --init --recursive --jobs 8 \
       --depth 1 --filter=tree:0
+
+# Native-only prerequisites, before both the Rust and CUDA wheel builds.
+# Fail on source drift; Python model/runtime patches belong in infr.
+RUN cd /git/vllm && \
+    case "${VLLM_PATCHSET}" in \
+      none) ;; \
+      glm54-native) \
+        test "${VLLM_COMMIT}" = 4cc0dd4cb95e7cbe783e2532778520cfda95b914 && \
+        git apply --check /patches/glm54-native/0001-glm54-native.patch && \
+        git apply /patches/glm54-native/0001-glm54-native.patch ;; \
+      *) echo "Unknown VLLM_PATCHSET: ${VLLM_PATCHSET}" >&2; exit 1 ;; \
+    esac
 
 FROM alpine/git:2.36.3 AS lmcache-downloader
 WORKDIR /git
@@ -122,12 +136,13 @@ RUN git clone --filter=tree:0 --no-single-branch --no-checkout \
 # Build vllm-rs separately using rust-toolchain.toml so the wheel stage needs no cargo.
 # vLLM 0.32 removed the PyO3 tool-parser bridge and produces no _rust_*.so files.
 FROM builder-base AS vllm-rust-builder
+ARG VLLM_PATCHSET=none
 ENV CARGO_BUILD_JOBS=4 \
     CC=gcc CXX=g++ \
     PATH="/root/.cargo/bin:${PATH}"
 RUN apt-get -qq update && \
     apt-get -q install --no-install-recommends --no-upgrade -y \
-      curl ca-certificates build-essential pkg-config perl && \
+      curl ca-certificates build-essential pkg-config perl libssl-dev && \
     apt-get clean && \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     | sh -s -- -y --profile minimal --default-toolchain none && \
@@ -138,6 +153,10 @@ RUN --mount=type=bind,from=vllm-downloader,source=/git/vllm,target=/workspace,rw
     --mount=type=cache,target=/root/.cargo/git \
     --mount=type=cache,target=/workspace/rust/target \
     bash tools/build_rust.sh && \
+    if [ "${VLLM_PATCHSET}" = glm54-native ]; then \
+      cargo test --locked --release --manifest-path rust/Cargo.toml \
+        -p vllm-chat -p vllm-server --lib glm; \
+    fi && \
     install -D -m755 vllm/vllm-rs /out/vllm-rs
 
 
@@ -288,7 +307,9 @@ RUN --mount=type=secret,id=s3_access_key_id,env=AWS_ACCESS_KEY_ID \
 FROM ${FINAL_BASE_IMAGE} AS base
 
 ARG VLLM_COMMIT
+ARG VLLM_PATCHSET=none
 LABEL com.coreweave.vllm.source-ref="${VLLM_COMMIT}"
+LABEL com.coreweave.vllm.patchset="${VLLM_PATCHSET}"
 
 WORKDIR /workspace
 
@@ -399,11 +420,13 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
       'transformers>=5.16.1,<5.26.0' \
       'llguidance>=1.7.0,<1.8.0' \
       -c /tmp/constraints.txt && \
-    rm /tmp/constraints.txt && \
     if [ "$(echo $CUDA_VERSION | cut -d. -f1)" -eq "13" ]; then \
       python3 -m pip uninstall -y cupy-cuda12x && \
-      python3 -m pip install --no-cache-dir --force-reinstall --no-deps 'cupy-cuda13x!=14.1.0'; \
-    fi
+      python3 -m pip install --no-cache-dir --force-reinstall --no-deps 'cupy-cuda13x!=14.1.0' && \
+      # Ray's CUDA 12 CuPy dependency also downgrades cuda-bindings. Restore the CUDA 13 dependency set. \
+      python3 -m pip install --no-cache-dir 'cuda-python>=13,<14' 'cupy-cuda13x!=14.1.0' -c /tmp/constraints.txt; \
+    fi && \
+    rm /tmp/constraints.txt
 
 # Swap the PyPI nixl for our MT-UCX build. Runs last because earlier installs (e.g. LMCache's
 # `nixl>=1.1.0`) pull the bundled-UCX wheel; purge those, install our wheel + the `nixl` meta
