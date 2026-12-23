@@ -7,3 +7,13 @@ include:
     lmcache-commit: 'v0.5.6'
     builder-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'
     final-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'
+  # Native prerequisites from vllm-project/vllm#77220 only.
+  # Python model/runtime support is backported separately in infr.
+  - variant: vllm035-glm54
+    vllm-commit: '4cc0dd4cb95e7cbe783e2532778520cfda95b914'
+    vllm-patchset: glm54-native
+    deepgemm-commit: '44cba7d28066182852005c59052f035ebc18e211'
+    deepep-commit: 'a56d6156febcd9976e55adc85b5155bfac9f28f8'
+    lmcache-commit: 'v0.5.6'
+    builder-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'
+    final-base-image: 'ghcr.io/coreweave/ml-containers/torch-extras:825eb57-nccl-cuda13.2.1-ubuntu24.04-nccl2.31.2-1-torch2.14.0-vision0.29.0-audio2.11.0-abi1'

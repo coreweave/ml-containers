@@ -26,6 +26,7 @@ jobs:
             (.["builder-base-image"] | match("ubuntu[0-9.]+").string)
           ),
           "cache-key": (
+            .variant + "-" +
             .["vllm-commit"] + "-" +
             (.["builder-base-image"] | match("cuda[0-9.]+").string) + "-" +
             (.["builder-base-image"] | match("ubuntu[0-9.]+").string)
@@ -47,6 +48,7 @@ jobs:
       object-storage-secrets: true
       build-args: |
         VLLM_COMMIT=${{ matrix.vllm-commit }}
+        VLLM_PATCHSET=${{ matrix.vllm-patchset || 'none' }}
         DEEPGEMM_COMMIT=${{ matrix.deepgemm-commit }}
         DEEPEP_COMMIT=${{ matrix.deepep-commit }}
         LMCACHE_COMMIT=${{ matrix.lmcache-commit }}
