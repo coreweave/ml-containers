@@ -420,11 +420,13 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
       'transformers>=5.16.1,<5.26.0' \
       'llguidance>=1.7.0,<1.8.0' \
       -c /tmp/constraints.txt && \
-    rm /tmp/constraints.txt && \
     if [ "$(echo $CUDA_VERSION | cut -d. -f1)" -eq "13" ]; then \
       python3 -m pip uninstall -y cupy-cuda12x && \
-      python3 -m pip install --no-cache-dir --force-reinstall --no-deps 'cupy-cuda13x!=14.1.0'; \
-    fi
+      python3 -m pip install --no-cache-dir --force-reinstall --no-deps 'cupy-cuda13x!=14.1.0' && \
+      # Ray's CUDA 12 CuPy dependency also downgrades cuda-bindings. Restore the CUDA 13 dependency set. \
+      python3 -m pip install --no-cache-dir 'cuda-python>=13,<14' 'cupy-cuda13x!=14.1.0' -c /tmp/constraints.txt; \
+    fi && \
+    rm /tmp/constraints.txt
 
 # Swap the PyPI nixl for our MT-UCX build. Runs last because earlier installs (e.g. LMCache's
 # `nixl>=1.1.0`) pull the bundled-UCX wheel; purge those, install our wheel + the `nixl` meta
