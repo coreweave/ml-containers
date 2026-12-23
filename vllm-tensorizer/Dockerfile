@@ -142,7 +142,7 @@ ENV CARGO_BUILD_JOBS=4 \
     PATH="/root/.cargo/bin:${PATH}"
 RUN apt-get -qq update && \
     apt-get -q install --no-install-recommends --no-upgrade -y \
-      curl ca-certificates build-essential pkg-config perl && \
+      curl ca-certificates build-essential pkg-config perl libssl-dev && \
     apt-get clean && \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     | sh -s -- -y --profile minimal --default-toolchain none && \
